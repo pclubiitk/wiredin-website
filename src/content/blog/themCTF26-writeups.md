@@ -1,6 +1,6 @@
 ---
-title: 'THEM?!CTF26 Official Writeups'
-description: 'Lorem ipsum dolor sit amet'
+title: 'THEM?!CTF26 Writeups'
+description: 'Writeups of THEM?!CTF26 by Team WiredIn'
 pubDate: 'June 8 2026'
 authors: ['WiredIn']
 tags: ["them"]
@@ -10,20 +10,24 @@ enableToc: true
 Collection of writeups for `THEM?!CTF'26` challenges by the team during the offline summer project'26.
 
 ## Sanity
+
 ### sanity/sanity 1 (100)
+>
 >Description:
 >Hey, the ctf has started and its pretty important that you should read the rules so you can follow them without accidental violations. Have you read the rules?
 
 Flag was present in the Discord rules.
 
 ### sanity/(in)sanity 4 (100)
+>
 > Description:
 (yes the 4th one lmao)
 >I wonder what is that ⁠#them-spam channel 🤔 this may be the easiest points yall all get, or it may cost your sanity
 
 Accoring to the discord announcements, the flag would be revealed if any 7 people count up to 375, in the #them-spam channel under Them?!CTF discord server.
-> Rules : 
-> - In sanity 4 (aka ⁠💔・counting ), you need at least 7 people to be in the chain, well meh use an alt I cant stop you but 2 alts or a damn bot oh hell naw. By same logic please dont type 2 consecutive numbers by the same person like a common sense. 
+> Rules :
+>
+> - In sanity 4 (aka ⁠💔・counting ), you need at least 7 people to be in the chain, well meh use an alt I cant stop you but 2 alts or a damn bot oh hell naw. By same logic please dont type 2 consecutive numbers by the same person like a common sense.
 > - Currently you guys need to reach 375.
 
 With the help of people on discord, and some support of discord mods and other users, reached the 375 mark and got the flag data.
@@ -40,7 +44,7 @@ Which is a base64, then a ROT cipher, which gives the flag.
 
 For this looked over the #them-spam channel history. Filtered to only the chats by the bot `THEM?!` . While searching directly for the flag format `THEM?!CTF{` the flag that first appeared was not the correct flag on submitting it.
 
-Then removed the filter of text and started to see just the full chat history of `THAT>!` bot. After some initial chats after the competition stared, saw some single letters that the bot was sending in some time instances between the other chats, it started with `T` and then saw `H` and so on, which was the start of the flag. While looking forward, got full flag in a while. 
+Then removed the filter of text and started to see just the full chat history of `THAT>!` bot. After some initial chats after the competition stared, saw some single letters that the bot was sending in some time instances between the other chats, it started with `T` and then saw `H` and so on, which was the start of the flag. While looking forward, got full flag in a while.
 
 ## Web
 
@@ -60,19 +64,21 @@ The instance had a login page with not much clue on the username or password. Tr
 ## Crypto
 
 ### crypto/no-7race 100
+
 The challenge gives you a python file `challenge.py` that takes in the byte sequence of the flag, converts it into int and multiplies it by 2^7777. Then there is a check checking if the last 153 digits are matching.
+
 ```
 b              ≡ suffix  (mod 10^153)
 a · 2^77777    ≡ suffix  (mod 10^153)
 ```
+
 To recover `a` we want to invert `2^77777` modulo `10^153`. But 2 and 10 aren't coprime, so `2^77777` is **not** invertible mod `10^153` directly. Factor`10^153 = 2^153 · 5^153` and split with CRT:
- 
+
 - **Mod 5^153:** 2 is invertible, so
   `a ≡ suffix · (2^77777)^{-1}  (mod 5^153)`.
 - **Mod 2^153:** b = a · 2^77777 is divisible by 2^77777, which far exceeds 2^153, so `b ≡ 0  (mod 2^153)`. This carries no information about a. the suffix's value mod 2^153 is `0`.
 
 `a ≡ suffix · (2^77777)^{-1}  (mod 5^153)` recovers the flag exactly
-
 
 ### crypto/velvet-rope 100
 
@@ -88,9 +94,9 @@ This is a "time-lock" puzzle. In other words, the flag can only be found after a
 
 ### crypto / unbreakable xor loop
 
-first look at the math. C1 ^ C2 ^ C3 ^ C4 = 0. all loop back so it cancel out. 
+first look at the math. C1 ^ C2 ^ C3 ^ C4 = 0. all loop back so it cancel out.
 
-then look at c2 and c3 hex strings. they just repeating 4 bytes over and over (`0e021b00` and `18050402`). so keys are only 4 length long. very weak. author use words like `bozo` and `lmao` for secure keys. 
+then look at c2 and c3 hex strings. they just repeating 4 bytes over and over (`0e021b00` and `18050402`). so keys are only 4 length long. very weak. author use words like `bozo` and `lmao` for secure keys.
 
 then look at c4. first bytes are `20202020`. in ascii hex 0x20 is space. when you xor letter with space it just change uppercase to lowercase. this mean key 1 and key 4 are same string but one is caps lock on (THEM and them).
 
@@ -101,7 +107,7 @@ because key is small and repeating, c1 and c4 is just many time pad attack. we u
 
 We are given a picture of different phases of the moon which when put on dcode's Lunar Alphabet decoder gives us the flag.
 
-### crypto/Despacito 
+### crypto/Despacito
 
 The challenge provides the encryption source code along with the ciphertext. Looking through the source, we see that the flag is encrypted using DES in ECB mode with a hardcoded key. The ciphertext is then Base64 encoded before being printed. Since DES is symmetric encryption and the key is exposed directly in the script, we can simply reverse the process by Base64 decoding the ciphertext, decrypting it using the same DES key, and removing the custom `*` padding added to align the plaintext to 8-byte DES blocks. This fully recovers the original flag.
 
@@ -114,14 +120,16 @@ Starting out with checking the blue board sign, the language on it is Icelandic.
 ## pwn
 
 ### pwn/ warm-up (100)
-A classic stack overflow but there was an input parser that explicitly disallowed `/`,`s`,`a`,`t`. This blocks both `/bin/sh` and `system`. 
-so we call `read` a second time and send `/bin/sh` in that second batch. The filter already ran and never sees it. 
+
+A classic stack overflow but there was an input parser that explicitly disallowed `/`,`s`,`a`,`t`. This blocks both `/bin/sh` and `system`.
+so we call `read` a second time and send `/bin/sh` in that second batch. The filter already ran and never sees it.
 We end up getting the shell access and `cat /flag.txt` gives the flag.
 
 ## rev
 
 ### rev/ Old Cassette
-`main.bin` is a `chip-8 ROM` that prints the flag one character at a time, but each character requires running a **mutate(`Va`,`Vb`)** function an exponentially growing number of times (powers of 4). Since `(Va,Vb)` is a 8-bit pair, the state space is just `256*256 = 65536` and the iteration sequence falls into a short cycle, the function can be reimplemented in python with cycle detection, to reduce the iteratation count from `n` to `n-cycle_state % cycle_len` and jump straight to the answer. Each character decrypts as `byte ^ Va ^ Vb`. Which gives the flag. 
+
+`main.bin` is a `chip-8 ROM` that prints the flag one character at a time, but each character requires running a **mutate(`Va`,`Vb`)** function an exponentially growing number of times (powers of 4). Since `(Va,Vb)` is a 8-bit pair, the state space is just `256*256 = 65536` and the iteration sequence falls into a short cycle, the function can be reimplemented in python with cycle detection, to reduce the iteratation count from `n` to `n-cycle_state % cycle_len` and jump straight to the answer. Each character decrypts as `byte ^ Va ^ Vb`. Which gives the flag.
 
 ### rev/ 1983
 
@@ -134,7 +142,6 @@ So instead of fully reversing the whole VM, I went near the final check where it
 That buffer directly gave the flag.
 
 Flag: `THEM?!CTF{R3V3R53_3X3CU710N_VM_W17H_MU7471NG_R3G1573R5_4ND_C0N7R0L_FL0W_FL4773N1NG_M4K35_57471C_4N4LY515_P41NFUL}`
-
 
 ### rev/ NightNight
 
@@ -189,7 +196,6 @@ THEM?!CTF{D0_Y0u_H4v3_A_G00d_T1m3?}
 
 So basically challenge was Java wrapper -> native code -> encrypted dex -> fake flag -> real AES decrypt.
 
-
 ### rev/🦀?
 
 There is an embedded Python bytecode (.pyc) file in the Rust binary. After extracting the .pyc file and decompiling it into a .py file, we see that the flag is encrypted using an XOR operation with a polynomial.
@@ -201,13 +207,17 @@ We are given a stripped Go binary. Using GoReSym we can rename the functions in 
 ## forensics
 
 ### forensics/ Woɹsǝ - 100 points
+
 So we were given an audio file. The spectrogram of which led us to a pastebin. Challenge name is Morse flipped, so I ran the audio file through Audio Morse decoder which gave us the password, `THEM?!ONTOP`. Entering the password in the pastebin gave us the flag: `THEM?!CTF{1F_Y0U_F0UND_TH1S_S4Y_TH3M?!_0N_T0P_13298}`
 
 ### forensics/ HexDumb - 100 points
+
 Image of hexdump given. Convert those into a zip file. Zip file is password-protected, so cracked it using john, `love@123`. Get flag from unzipped archive : `THEM?!CTF{XXD_0R_XD}`
 
 ### forensics/ bite - 100 points
+
 Exhausting challenge. Hated this one.
+
 ```
 answers = [
     "https://mega.nz/folder/N3lBVQQT#AeiSi9X_pkYU29Xxz4tAzg",
@@ -247,6 +257,7 @@ answers = [
     "Project Alpha.docx.snake"
 ]
 ```
+
 Used pwntools to automate it.
 
 ### forensics/ Confidential 1/2 (100)
@@ -255,10 +266,11 @@ The flags were written and hidden inside the pdf when I saw the black paste I ju
 ') and for the other flag I tried similar things and I noticed in page 1 and 3 at the last there was something small hidden and when I zoomed in I saw the flag ('THEM?!CTF{N0T_3V3RYTH1NG_TH4T_1SNT_V1S1BL3_1S_N0N3X')
 
 ### forensics/  Kenjiro's Notes (711)
+>
 >Description
 Updated Desc: can you find the online notes !?
 Note: this challenge is sloppable by ai agents, but it's good to learn what vol3 can do
-file: https://drive.google.com/drive/folders/1f70kGz1XESN9bnDP6g_yEaOj_2BNsZAJ?usp=sharing
+file: <https://drive.google.com/drive/folders/1f70kGz1XESN9bnDP6g_yEaOj_2BNsZAJ?usp=sharing>
 
 Shit challenge... loadssss of dumps :_)
 
@@ -269,6 +281,7 @@ Also it would look like a straight path, but had too many failed attempts and wr
 Ok so first started by checking the operating system and memory profile.
 `$ vol -f sphinx.mem windows.info`
 And got its a:
+
 ```
 Windows 10
 Build 15.19041
@@ -288,11 +301,12 @@ Then searched the memory for`.kdbx` files.
 
 ```
 $ vol -f sphinx.mem windows.filescan | grep -i kdbx
-Progress:    0.00		Scanning FileLayer using PageMapScanProgress:   15.11		Scanning FileLayer using PageMapScanProgress:   64.75		Scanning FileLayer using PageMapScanProgress:  100.00		Stacking attempts finished          Progress:    0.00		Scanning layer_name using PdbSignatuProgress:    0.00		Scanning layer_name using PdbSignatuProgress:   30.08		Scanning layer_name using PdbSignatuProgress:   32.62		Scanning layer_name using PdbSignatuProgress:  100.00		PDB scanning finished               0xc68d9248f330	
+Progress:    0.00  Scanning FileLayer using PageMapScanProgress:   15.11  Scanning FileLayer using PageMapScanProgress:   64.75  Scanning FileLayer using PageMapScanProgress:  100.00  Stacking attempts finished          Progress:    0.00  Scanning layer_name using PdbSignatuProgress:    0.00  Scanning layer_name using PdbSignatuProgress:   30.08  Scanning layer_name using PdbSignatuProgress:   32.62  Scanning layer_name using PdbSignatuProgress:  100.00  PDB scanning finished               0xc68d9248f330 
 \Users\student\Documents\important\vQM3mhQH.kdbx
 ```
 
 This revealed a database:
+
 ```
 C:\Users\student\Documents\important\vQM3mhQH.kdbx
 ```
@@ -304,10 +318,10 @@ $mkdir kdbx_dump
 vol -f sphinx.mem -o kdbx_dump windows.dumpfiles --virtaddr 0xc68d9248f330
 
 :
-Cache	FileObject	FileName	Result
+Cache FileObject FileName Result
 
-DataSectionObject	0xc68d9248f330	vQM3mhQH.kdbx	Error dumping file
-SharedCacheMap	0xc68d9248f330	vQM3mhQH.kdbx	file.0xc68d9248f330.0xc68d914c7a20.SharedCacheMap.vQM3mhQH.kdbx.vacb
+DataSectionObject 0xc68d9248f330 vQM3mhQH.kdbx Error dumping file
+SharedCacheMap 0xc68d9248f330 vQM3mhQH.kdbx file.0xc68d9248f330.0xc68d914c7a20.SharedCacheMap.vQM3mhQH.kdbx.vacb
 ```
 
 Ok so Volatility couldn't dump the exact file object but successfully produced a recoverable `.vacb` cache file. Verifying the file type confirms it is intact:
@@ -318,9 +332,11 @@ file kdbx_dump/*
 ```
 
 Manually recovering the database by renaming(its just possible: "gemini"):
+
 ```
-$ cp kdbx_dump/file.0xc68d9248f330.0xc68d914c7a20.SharedCacheMap.vQM3mhQH.kdbx.vacb vQM3mhQH.kdbx
+cp kdbx_dump/file.0xc68d9248f330.0xc68d914c7a20.SharedCacheMap.vQM3mhQH.kdbx.vacb vQM3mhQH.kdbx
 ```
+
 Ok so tried opening it by `keepassxc`, but it was password protected.
 
 Now lets find password (tbh atp somehow gpt just gave me from previous dumps, freaking luck ig. Prolly, the challenge was based on this part only, says the flag. But now lets see how it came/ how it could be extracted).
@@ -331,17 +347,22 @@ So KeePass 2.x suffers from a memory disclosure issue where master password keys
 
 Dumping the KeePass Process:
 Since KeePass was actively open in memory, we dump its process memory for analysis.
+
 ```
 mkdir keepass_dump
 vol -f sphinx.mem -o keepass_dump windows.memmap --pid 5776 --dump
 ```
+
 This gives a dump file : `pid.5776.dmp`
 
 Run strings on the dump:
+
 ```
-$ strings -el keepass_dump/pid.5776.dmp | grep -i -A 200 -B 200 "vQM3mhQH.kdbx"
+strings -el keepass_dump/pid.5776.dmp | grep -i -A 200 -B 200 "vQM3mhQH.kdbx"
 ```
+
 In between somewhere you will get this:
+
 ```
 Microsoft Sans Serif
 Open Database - vQM3mhQH.kdbx
@@ -362,16 +383,19 @@ Open Database - vQM3mhQH.kdbx
 &gZLEyu76vA$w
 
 ```
+
 Which is probably the intented password `&gZLEyu76vA$w`.
 
-Ya somehow I provided this strings dump to gpt earlier and it got the password. Luckk I'll say. 
+Ya somehow I provided this strings dump to gpt earlier and it got the password. Luckk I'll say.
 
 Ok now back.
 
 So now we have the password and the database file, open it.
+
 ```
-$ keepassxc vQM3mhQH.kdbx
+keepassxc vQM3mhQH.kdbx
 ```
+
 Enter password and ok something we got.
 
 ![image](../../assets/upload_cbbe3efe703675f8c294da78d6007ab3.png)
@@ -383,16 +407,18 @@ Here comes the hint
 >Updated Desc: can you find the online notes !?
 
 Take a close look at the filenames and database group names we got:
+
 - vQM3mhQH
 - mcEzZYtn
 
 Standard structure `pastebin.com` link. Also earlier, through strings analysis of memory we saw heavy traffic with `pastebin.com`. Somehow while re-viewing the challenge thought just to try... and yup it worked.
+
 ```
 https://pastebin.com/mcEzZYtn
 https://pastebin.com/vQM3mhQH
 ```
-Both link were password protected which opened with `sup3r_sup3r_secret_0214` which we got inside the keepass db and it gave the flag...
 
+Both link were password protected which opened with `sup3r_sup3r_secret_0214` which we got inside the keepass db and it gave the flag...
 
 **Another path:** As said in the description the challenge was sloppable by AI agents. So just give the 1GB memory dump to some AI agent setup and it will probably give you the links (some people in discord claimed they did this way :)....nvm).
 
@@ -410,7 +436,6 @@ So the trick was not to extract text from wav directly, but convert the SSTV aud
 
 Flag: `THEM?!CTF{YOU_ARE_A_SSTV_CHAMPION}`
 
-
 ### misc/ Extraterrestrial (964)
 
 > Description:
@@ -418,10 +443,12 @@ Ninjahere a malicious scientist, created a trouble by inventing a medium to comm
 >Flag format: THEM?!CTF{} (all uppercase)
 
 So it gave an image in the challenge file. Started with a google image search of the image. Got a similar looking image in this instagram post:
+
 ```
 https://www.instagram.com/p/DBFg4aGoLGR/
 ```
-Compared both images, there was a small difference in the image at the shoulder of the cyber girl. 
+
+Compared both images, there was a small difference in the image at the shoulder of the cyber girl.
 
 ORIGINAL:
 
@@ -430,7 +457,6 @@ ORIGINAL:
 CHALLENGE  IMAGE:
 
 ![challenge_image](../../assets/upload_781eb4848935850862211c5794595077.png)
-
 
 ZOOMED IMAGE:
 
@@ -445,11 +471,13 @@ Hard to identify the similar pattern, but can do, if you see closely(zoooooom in
 By putting in the symbols, got the flag text as **`BERLIN`**
 
 ### misc/ Root Access 1 (100)
+
 Initially the connection sent you to a website repeating a radio signal that gave the minecraft server ip and port.
-We had to complete 5 tasks out of 8. 
+We had to complete 5 tasks out of 8.
 Rest all were `Minecraft Skills` :)
 
 ### misc/ corrupted (964)
+>
 >Description:
 >A friend asked me if me, who stepped into the ctf world as a file repair-er, would author a file repair chall. Well... yeah sure. Here is a file, its broken 😭
 
@@ -459,21 +487,26 @@ We are given a file `hmm`;
 $ file hmm
 hmm: data
 ```
+
 Ok so some data file.
 
 ```
 xxd hmm | head
 00000000: 0000 000d 4948 4452 0000 0088 0000 0088  ....IHDR........
 ```
-Maybe header corruption. Tried reconstructing the file to a png 
+
+Maybe header corruption. Tried reconstructing the file to a png
 `$ printf '\x89\x50\x4E\x47\x0D\x0A\x1A\x0A' | cat - hmm > image.png`, but then :
+
 ```
 $ pngcheck image.png
 image.png  CRC error in chunk IHDR (computed b3d83405, expected b3d83404)
 ```
+
 So maybe the png is a red-herring, went on to investigate further on the initial challenge file...
 
 Then did binwalk on it initial file:
+
 ```
 $ binwalk hmm
 
@@ -555,6 +588,7 @@ WARNING: One or more files failed to extract: either no utility was found or it'
 ````
 
 Ok so got something, lets view what files they are:
+
 ```
 /_hmm.extracted$file *
 1025:      empty
@@ -568,24 +602,29 @@ Ok so got something, lets view what files they are:
 244E.zlib: zlib compressed data
 839.gz:    gzip compressed data, last modified: Wed Jan  7 11:31:43 1970, original size modulo 2^32 2204123822
 ```
+
 Got something interesting, a gltTF file data... renamed it to its extenstion of `.glb` ... `mv 244E flag.glb`
 Opened it in a 3D web viewer `https://sandbox.babylonjs.com/`
 
 Got two words written : `imagee.` and `l6ZAK1o`, got stuck at this point.
-Then after a while from somewhere got hit it may point towards `imgur.com`, a website where images are posted to share with, used in ctfs. 
+Then after a while from somewhere got hit it may point towards `imgur.com`, a website where images are posted to share with, used in ctfs.
 
-Searched for the link format of imgur and then opened this: 
+Searched for the link format of imgur and then opened this:
+
 ```
 imgur.com/a/l6ZAK1o
 ```
+
 Which gave the flag.... :)
 
 ## misc/ Gibberish
+
 txt file given with lot of chinese characters. Dumped into Cipher identifier to find that it is ROT8000. Decoding that gave us Malbolge code. Running the code in an interpreter gave us some incorrect flag which I confirmed with the admins. Turns out you had to see the bytes in extended ASCII, giving us the flag.
 Flag: `THEM?!CTF{³úºd»5c«f±$-§¹Uõ'}`
 
 ## misc/ 🧅🧅🧅
-Order of decryption: 
+
+Order of decryption:
 base 100 -> rot13 -> hex -> base62 -> base45 -> base32 -> base64 -> DNA codes
 flag text was: weird_ahh_onion_obfuscation
 `THEM?!CTF{weird_ahh_onion_obfuscation}`
