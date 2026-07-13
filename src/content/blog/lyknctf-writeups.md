@@ -6,10 +6,11 @@ authors: ['WiredIn']
 tags: ["lyknctf"]
 enableToc: true
 ---
-
 Collection of writeups for `LYKNCTF` challenges by the team.
 
-## World cup 1
+## Misc
+
+### World cup 1
 
 I started with using basic stenography commands like `file`, `strings`, `zsteg`, `exiftool`.
 
@@ -21,7 +22,7 @@ The flag for the challenge was:
 LYKNCTF{Argentina3-2CaboVerde}
 ```
 
-## World cup 2
+### World cup 2
 
 Similarly to the earlier challenge I tried basic commands first, there wasn't anything interesting except the `binwalk` output tells that the image file has a zip file embedded.
 
@@ -33,7 +34,7 @@ The flag:
 LYKNCTF{RespectToCaboVerde}
 ```
 
-## Tanh Hoa 1
+### Tanh Hoa 1
 
 The challenge gave a `.mp4` file which looked like it was a song. I tried the basic commands first:
 
@@ -68,7 +69,7 @@ The flag:
 LYKNCTF{NGU01_TH4NH_H04_4N_R4U_M4_PH4_DU0NG_T4U}
 ```
 
-## Tanh hoa 2
+### Tanh hoa 2
 
 Just like in the earlier challenge, it had a `.zip` file with the `flag.txt` in it, but the password wasn't in the audio.
 
@@ -86,21 +87,151 @@ The flag:
 LYKNCTF{N3M_CHU4_TH4NH_H04_D4C_S4N_XU_TH4NH}
 ```
 
-## Screenshot blocking app
+### backroom pathfinding
 
-For this challenge I first tried to analyse the binary in Ghidra:
+The challenge gave two Backrooms images. The first image was the start level **Level 0** and the second image represented the target level **Level 99**.
 
-1. Open the Symbol Tree.
-2. Go to Imports.
-3. Search for screenshot / window-related Windows API functions.
+The goal was to find a path from Level 0 to Level 99 using paths that can be taken as described in the Backrooms Wiki pages. Each Backrooms level is a node, and a transition from one level to another is an edge.
 
-While I was doing it I also searched Google for the command functions which control screenshot blocking and all that. From that I got to know about the function `SetWindowDisplayAffinity`. I tried it and by coincidence this was the correct flag.
+Talking to the author gave me the hint that this could be solved if we looked at them as a graph. So, I tried it, and once the transitions were converted into a graph, I found the path easily using BFS.
+
+The flag:
 
 ```text
-LYKNCTF{setwindowdisplayaffinity}
+LYKNCTF{012499}
 ```
 
-## FuOverflow learning app
+### Remedy
+
+**Category:** Miscellaneous / Forensics
+
+This is one of the basic challenges for hiding data in the form of metadata of an image.
+
+![Challenge description for Remedy](../../assets/lyknctf/figure-01.jpg)
+![Challenge attachment for Remedy](../../assets/lyknctf/figure-02.jpg)
+
+**Approach and Solution**
+
+Used the mentioned below commands for the retrieval of the flag:
+
+1. `exiftool challenge.png` — used this command for getting all the metadata. Found the description a bit suspicious: `6d14166842b6ecb67622284a65bde8a87e03344564bde3ab7e1e324b648dc4a87e0a2f4976bdffbd7e0233435ea6cbb45c`.
+2. Thought of XOR encryption, using the first 8 blocks of the text as the XOR for the letter `LYKNCTF`, found a repeating pattern and the key: `21 4d 5d 26 01 e2 aa cd`.
+3. Applying that exact 8-byte key across the rest of the hexadecimal string reveals the plaintext message block-by-block:
+
+| Block | Hex | Plaintext |
+|---|---|---|
+| 1 | `6d14166842b6ecb6` | `LYKNCTF{` |
+| 2 | `7622284a65bde8a8` | `Would_Be` |
+| 3 | `7e03344564bde3ab` | `_Nice_If` |
+| 4 | `7e1e324b648dc4a8` | `_Someone` |
+| 5 | `7e0a2f4976bdffbd` | `_Grow_Up` |
+| 6 | `7e0233435ea6cbb4` | `_One_Day` |
+| Final byte | `5c` | `}` |
+
+Flag: `LYKNCTF{Would_Be_Nice_If_Someone_Grow_Up_One_Day}`
+
+### Echoes
+
+> misc / forensics · 500 pts
+>
+> `LYKNCTF{0rph4n3d_c0mm1t5_l1v3_f0r3v3r}`
+
+#### The setup
+
+All we get is a GitHub repo link and a very smug README:
+
+> Nothing to see here. I already deleted everything.
+
+Cloning it backs that up — one commit, one README, nothing else. `git fsck`, `git reflog`, `ls-remote` — all empty. If something was deleted, it's not in the clone.
+
+#### Where'd it go?
+
+The classic move here is "check the events for force-pushes / deleted branches." So I did — thoroughly:
+
+- Repo **Events API** → just a CreateEvent and some stars.
+- Repo **/activity** (the authoritative log of ref changes) → a single `branch_creation`. No force-push, no branch deletion, ever.
+- **GH Archive** (permanent public-event archive) → scanned every hour around the repo's birthday. Same two events. Nothing else.
+
+So the flag was **never pushed to a branch and rewritten**. Dead end for the usual approach.
+
+But here's the thing about GitHub: GitHub doesn't *delete* commits, it de-references them. If a commit object ever existed, it still answers when you ask for it by hash — even with no branch pointing at it. The problem: I don't have the hash.
+
+#### Finding a hash
+
+GitHub happily resolves a commit from a **short SHA** — as few as 4 hex characters. That's only `16^4 = 65,536` possibilities. Brute-forceable... but REST is rate-limited to death.
+
+Enter **GraphQL**. `object(expression: "abcd")` resolves an object by short SHA, returns null on a miss, and — crucially — you can stuff *hundreds* of aliased lookups into one query:
+
+```graphql
+{ repository(owner:"datxmilanista-png", name:"echoes"){
+    a0000: object(expression:"0000"){ __typename oid ... on Commit { message } }
+    a0001: object(expression:"0001"){ ... }
+    # ... 500 per request
+}}
+```
+
+Sweep the whole 4-hex space in ~130 requests. Out pops a commit that isn't the one we already knew about:
+
+```text
+Commit 262a1202...  "experimenting with encoding stuff (wip, do not share)"
+```
+
+An orphaned commit, child of `main`, that no ref points to. Found it.
+
+#### The payload
+
+The commit adds `experiment.py`:
+
+```python
+_raw = "d727336733270366f5336713c6f5534713d6d60336f54633e64386072703b7644534e4b495c4"
+
+def _recover(s):
+    return bytes.fromhex(s[::-1]).decode()
+```
+
+Reverse the hex string, decode the bytes (`Ovaltine` = decode-the-secret-message, cute):
+
+```text
+LYKNCTF{0rph4n3d_c0mm1t5_l1v3_f0r3v3r}
+```
+
+#### Takeaway
+
+"I deleted everything" is a lie on GitHub. Orphaned commits stick around and answer to their hash forever — and if you don't know the hash, a batched GraphQL sweep of the short-SHA space finds it for you. The flag says it best: orphaned commits live forever.
+
+### CTFTIME
+
+The challenge description says to check CTFTime. So, checking the organizer of LYKNCTF, one of the team members had the flag in their description.
+
+## Web
+
+### Right in front of your eyes
+
+Simply viewing in Burp shows that it redirects to a random page — the original 302 response body had the flag.
+
+### Spawn Race
+
+Title hints towards a race condition, and the source code shows WebSockets for spawning. Sending multiple WS messages in parallel using `asyncio` gave the flag.
+
+```json
+{"type":"spawned","image":"/images/1.gif","sound":"/sounds/4.mp3","spawnId":6,"race":"won","flag":"LYKNCTF{b2e0b77bf4ee43d5a3688e1bc7271a8e}"}
+```
+
+### Discord Nitro
+
+Login with given guest creds, the page directly hints towards a JWT token — forge a new token with role `admin` and set `alg` to `none`, then visit the admin panel.
+
+### FU Career
+
+First, request an admin password reset. OTPs are 4 digits with no rate limiting, so bruteforce it and change the password to access the admin account. The admin panel has the first part of the flag.
+
+Admin also has access to the `/preview.php` endpoint which is vulnerable to SQL injection. The MySQL user `ctf` has write access, and the `/uploads` directory had `777` perms so everyone could read, write, execute in it. `part2.txt` was owned by root, but the Dockerfile sets SUID on `/usr/bin/csvtool`. So upload a PHP shell using SQLi to get remote code execution, and use the SUID binary to read the flag.
+
+That was the solution locally, but on the remote instance there was no user named `admin`. The actual admin privileged username had to be enumerated from the page, and it was actually hidden in the footer in the `mailto` links.
+
+## Crypto
+
+### FuOverflow learning app
 
 It had:
 
@@ -150,153 +281,7 @@ After decrypting it there was an image of a pokemon. So the flag was:
 LKYNCTF{alolan_vulpix}
 ```
 
-## Definitely the Oldest tric
-
-I first checked the binary using basic tools:
-
-```bash
-file chall
-strings chall
-objdump -d -Mintel chall
-```
-
-The program asks for the length of our buffer. It checks if the length is greater than `80`. So normally, anything above `80` should be rejected. After the check, the program stores the length in only **1 byte**.
-
-So if we enter `-1`, the check passes because `-1 <= 80`. But when `-1` is stored as one byte, it becomes `0xff = 255`. So the program ends up reading `255` bytes into a smaller stack buffer. This gives us a stack buffer overflow.
-
-Exploiting this, I got the flag:
-
-```text
-LYKNCTF{If_y0u_can_s0lv3_Thi5_chall_Th3n_y0ur3_4n_4bs0lute_femb1}
-```
-
-## Flower-Themed Esolang
-
-As given in the challenge, I checked if this text somehow represents any esolang. The file contained many repeated tokens such as:
-
-```text
-usami_shohei
-waguri_kaoruko
-yorita_ayato
-tsumugi_rintaro
-hoshina_subaru
-natsusawa_saku
-kaoru_hana
-```
-
-From this I figured out that these must represent some code for the esolang, and I started with Brainfuck since it's famous and usually used in CTFs. Brainfuck has commands like:
-
-```text
-+ - < > [ ] ,
-```
-
-There was no output command because the program only checks input. If the input is correct, it exits — otherwise it just loops forever, and I used this to map the commands.
-
-After decoding it I just ran a loop checking byte by byte for the Brainfuck program — if it moved to the next input instruction that means the byte was correct. Doing this I found the flag.
-
-```text
-LYKNCTF{K40RU_H4N4_W4_R1N_T0_S4KU}
-```
-
-## serial.exe
-
-The program opens a GUI window and asks for a serial. If the correct serial is entered, the program says that the serial itself is the flag.
-
-First, I checked the file type:
-
-```bash
-file Serial.exe
-```
-
-Then I checked printable strings:
-
-```bash
-strings -a Serial.exe
-```
-
-Some useful strings were visible:
-
-```text
-Serial format is LYKNCTF{ + 24 chars + }.
-Serial Check - OK
-Serial accepted!
-That serial is your flag.
-```
-
-So from this we know that there are 8 characters for `LYKNCTF{`, 24 characters inside, and 1 character for `}`.
-
-In the disassembler, the program reads the user input via `GetDlgItemTextA`. After reading the input, it checks the length:
-
-```asm
-cmp eax, 0x21
-```
-
-`0x21` in decimal is `33`, so the input must be exactly 33 characters long. Then it checks the prefix `LYKNCTF{` and the last character `}`. So the input must look like `LYKNCTF{..24 times}`.
-
-The 24 inner characters are checked one by one. For each character:
-
-1. The program uses the current character.
-2. It mixes it with a seed value.
-3. It does operations like addition, XOR, multiplication etc.
-4. It produces a 16-bit result.
-5. That result is compared with a target table stored inside the binary.
-
-The target table contains 24 values, one for each character. The checker also calculates a seed from the program's own `.text` section — this means the program hashes part of itself and uses that hash in the serial check. For this binary, the seed calculation gives:
-
-```text
-seed0 = 0x613cdcaa
-seed1 = 0xc499790f
-```
-
-One thing I noticed was that the result of one character is used while checking the next character. Because of this, we must solve the characters in order. For each position, we can brute-force all possible byte values from `0` to `255`, run the same calculation as the binary, and compare the lower 16 bits with the target value. If it matches, that character is correct — save the full result and use it for the next position.
-
-This is very fast because we only try `24 * 256 = 6144` possibilities.
-
-So, after solving this the final flag was:
-
-```text
-LYKNCTF{Dyn4m1c_0nly_LYKN_2026!!}
-```
-
-## backroom pathfinding
-
-The challenge gave two Backrooms images. The first image was the start level **Level 0** and the second image represented the target level **Level 99**.
-
-The goal was to find a path from Level 0 to Level 99 using paths that can be taken as described in the Backrooms Wiki pages. Each Backrooms level is a node, and a transition from one level to another is an edge.
-
-Talking to the author gave me the hint that this could be solved if we looked at them as a graph. So, I tried it, and once the transitions were converted into a graph, I found the path easily using BFS.
-
-The flag:
-
-```text
-LYKNCTF{012499}
-```
-
-## Right in front of your eyes
-
-Simply viewing in Burp shows that it redirects to a random page — the original 302 response body had the flag.
-
-## Spawn Race
-
-Title hints towards a race condition, and the source code shows WebSockets for spawning. Sending multiple WS messages in parallel using `asyncio` gave the flag.
-
-```json
-{"type":"spawned","image":"/images/1.gif","sound":"/sounds/4.mp3","spawnId":6,"race":"won","flag":"LYKNCTF{b2e0b77bf4ee43d5a3688e1bc7271a8e}"}
-```
-
-## Discord Nitro
-
-Login with given guest creds, the page directly hints towards a JWT token — forge a new token with role `admin` and set `alg` to `none`, then visit the admin panel.
-
-## FU Career
-
-First, request an admin password reset. OTPs are 4 digits with no rate limiting, so bruteforce it and change the password to access the admin account. The admin panel has the first part of the flag.
-
-Admin also has access to the `/preview.php` endpoint which is vulnerable to SQL injection. The MySQL user `ctf` has write access, and the `/uploads` directory had `777` perms so everyone could read, write, execute in it. `part2.txt` was owned by root, but the Dockerfile sets SUID on `/usr/bin/csvtool`. So upload a PHP shell using SQLi to get remote code execution, and use the SUID binary to read the flag.
-
-That was the solution locally, but on the remote instance there was no user named `admin`. The actual admin privileged username had to be enumerated from the page, and it was actually hidden in the footer in the `mailto` links.
-
-## Twelve Steps
+### Twelve Steps
 
 The given generator is a *Linear Congruential Generator (LCG)*:
 
@@ -304,7 +289,7 @@ $$s_{n+1} = (a \cdot s_n + c) \bmod m$$
 
 We are given 12 consecutive outputs and need to find the 13th. This is breakable because we have more outputs than unknowns, and they can be solved like a system of equations.
 
-### Step 1. Kill c by subtracting
+#### Step 1. Kill c by subtracting
 
 $$s_{n+1} = a \cdot s_n + c$$
 $$s_{n+2} = a \cdot s_{n+1} + c$$
@@ -313,7 +298,7 @@ Define the differences $d_n = s_{n+1} - s_n$. We get:
 
 $$d_{n+1} = a \cdot d_n \pmod m$$
 
-### Step 2. Kill a to get multiples of m
+#### Step 2. Kill a to get multiples of m
 
 Since `a` is constant, the ratio $d_{n+1}/d_n$ is the same for every `n`. So we have:
 
@@ -329,7 +314,7 @@ $$t_n = d_{n+1} \cdot d_{n-1} - d_n^2$$
 
 Every $t_n$ is $\equiv 0 \pmod m$, i.e. m divides every $t_n$. Now we have a bunch of numbers that are all multiples of m.
 
-### Step 3. Recover m with GCD
+#### Step 3. Recover m with GCD
 
 If m divides several integers, it also divides their greatest common divisor:
 
@@ -337,30 +322,30 @@ $$m = \gcd(t_1, t_2, t_3, \dots)$$
 
 Why this lands on m almost always and not a big multiple of it is because each multiple $t_n$ is effectively $k_n \cdot m$ for some random $k_n$. The GCD of a few random integers is almost always 1, so with enough samples, the gcd converges to m. If it lands on a small multiple like $2m$, it is caught at the verification step and divided out.
 
-### Step 4. Find a, and then c
+#### Step 4. Find a, and then c
 
 Once m is known, everything is a linear equation mod m. We have:
 
 $$a = (s_2 - s_1) \cdot (s_1 - s_0)^{-1} \pmod m$$
 $$c = (s_1 - a \cdot s_0) \pmod m$$
 
-### Step 5. Verify and predict
+#### Step 5. Verify and predict
 
 Sanity-check that $(a \cdot s_i + c) \bmod m = s_{i+1}$ for all 12 outputs. If any fails, your m was a multiple of the true modulus (factor it down). All cases passing means we have recovered the exact generator, so:
 
 $$out[12] = (a \cdot out[11] + c) \bmod m$$
 
-## 67xbet
+### 67xbet
 
 The bookie's "random" is JavaScript's `Math.random()`, which in Chrome/Node runs an algorithm called *xorshift128+*. It looks random but it isn't. The whole thing is driven by a hidden internal state, and if you can recover that state, you can predict every number it will ever spit out.
 
 We are shown 5 numbers each round and need to guess the 6th. This is breakable because each number leaks a big chunk of the internal state, and 5 of them leak more than enough to pin it down completely.
 
-### Step 1. Know what the state is
+#### Step 1. Know what the state is
 
 xorshift128+ keeps a *128-bit state*, which is just two 64-bit numbers, `state0` and `state1`. Every time you call `Math.random()` it scrambles this state with a fixed sequence of XORs and bit shifts, then turns part of the new state into a decimal between 0 and 1. Same state in, same numbers out, forever. So the only thing keeping us from knowing the 6th number is `state0` and `state1`.
 
-### Step 2. Each output leaks 52 bits
+#### Step 2. Each output leaks 52 bits
 
 A decimal like `0.8228912...` is stored as a *double*, and the fractional part (the *mantissa*) is 52 bits. V8 builds the random number by dropping the top 52 bits of a state word straight into that mantissa. That means we can run it backwards: unpack the double, pull out the mantissa, and we've recovered *52 bits of the state* from a single number. We see 5 numbers, so:
 
@@ -368,96 +353,27 @@ $$5 \times 52 = 260 \text{ known bits}$$
 
 The whole state is only 128 bits. We have almost double the information we need.
 
-### Step 3. Solve for the state with Z3
+#### Step 3. Solve for the state with Z3
 
 The reason this works so cleanly is that xorshift128+ only uses XOR and shifts, which are *linear* operations. Linear means every output bit is just a fixed combination of the unknown state bits, so the whole thing is a big system of equations. Handing them to *Z3*, a solver, we get the `state0` / `state1` that fit. That pair *is* the secret state.
 
-### Step 4. Run it forward one more step
+#### Step 4. Run it forward one more step
 
 Once we have the real state, we own the generator. We just run the algorithm one more step ourselves and read off the 6th number before the server reveals it.
 
 One thing to keep in mind is that V8 generates numbers in batches and hands them out in a slightly reordered way, so depending on how the challenge samples them, the next number can be one of two values. The two candidates come from the fact that V8 hands out its batch of random numbers in reverse order, so the next number is either the one generated just before the shown block or just after. Since the challenge allowed multiple attempts, we just compute *both candidates* and try them — whichever the server accepts is the answer, and it stays consistent for every round after that.
 
-### Step 5. Predict
+#### Step 5. Predict
 
 Feed the 5 shown numbers into the solver, recover the state, generate the 6th, submit it (trying both candidates if needed), and we get the flag.
 
-## Echoes
+### Noisy Broadcast
 
-> misc / forensics · 500 pts
->
-> `LYKNCTF{0rph4n3d_c0mm1t5_l1v3_f0r3v3r}`
-
-### The setup
-
-All we get is a GitHub repo link and a very smug README:
-
-> Nothing to see here. I already deleted everything.
-
-Cloning it backs that up — one commit, one README, nothing else. `git fsck`, `git reflog`, `ls-remote` — all empty. If something was deleted, it's not in the clone.
-
-### Where'd it go?
-
-The classic move here is "check the events for force-pushes / deleted branches." So I did — thoroughly:
-
-- Repo **Events API** → just a CreateEvent and some stars.
-- Repo **/activity** (the authoritative log of ref changes) → a single `branch_creation`. No force-push, no branch deletion, ever.
-- **GH Archive** (permanent public-event archive) → scanned every hour around the repo's birthday. Same two events. Nothing else.
-
-So the flag was **never pushed to a branch and rewritten**. Dead end for the usual approach.
-
-But here's the thing about GitHub: GitHub doesn't *delete* commits, it de-references them. If a commit object ever existed, it still answers when you ask for it by hash — even with no branch pointing at it. The problem: I don't have the hash.
-
-### Finding a hash
-
-GitHub happily resolves a commit from a **short SHA** — as few as 4 hex characters. That's only `16^4 = 65,536` possibilities. Brute-forceable... but REST is rate-limited to death.
-
-Enter **GraphQL**. `object(expression: "abcd")` resolves an object by short SHA, returns null on a miss, and — crucially — you can stuff *hundreds* of aliased lookups into one query:
-
-```graphql
-{ repository(owner:"datxmilanista-png", name:"echoes"){
-    a0000: object(expression:"0000"){ __typename oid ... on Commit { message } }
-    a0001: object(expression:"0001"){ ... }
-    # ... 500 per request
-}}
-```
-
-Sweep the whole 4-hex space in ~130 requests. Out pops a commit that isn't the one we already knew about:
-
-```text
-Commit 262a1202...  "experimenting with encoding stuff (wip, do not share)"
-```
-
-An orphaned commit, child of `main`, that no ref points to. Found it.
-
-### The payload
-
-The commit adds `experiment.py`:
-
-```python
-_raw = "d727336733270366f5336713c6f5534713d6d60336f54633e64386072703b7644534e4b495c4"
-
-def _recover(s):
-    return bytes.fromhex(s[::-1]).decode()
-```
-
-Reverse the hex string, decode the bytes (`Ovaltine` = decode-the-secret-message, cute):
-
-```text
-LYKNCTF{0rph4n3d_c0mm1t5_l1v3_f0r3v3r}
-```
-
-### Takeaway
-
-"I deleted everything" is a lie on GitHub. Orphaned commits stick around and answer to their hash forever — and if you don't know the hash, a batched GraphQL sweep of the short-SHA space finds it for you. The flag says it best: orphaned commits live forever.
-
-## Noisy Broadcast
-
-### Vulnerability
+#### Vulnerability
 
 RSA is used with a small public exponent `e = 3`, and the ciphertext is a noisy version of the encrypted plaintext. Since the ciphertext is extremely close to the cube of the original message, taking the integer cube root directly recovers the plaintext. The injected noise is small enough that it only affects the final byte of the recovered message, leaving the rest of the flag intact.
 
-### Solution
+#### Solution
 
 ```python
 from Crypto.Util.number import long_to_bytes
@@ -470,7 +386,7 @@ m, _ = integer_nthroot(c, 3)
 print(long_to_bytes(m))
 ```
 
-### Output
+#### Output
 
 ```text
 b'LYKNCTF{n01sy_CRT_w1th_K4nn4n_3mb3dd1ng|'
@@ -481,20 +397,6 @@ The final byte is corrupted due to the injected noise, so the intended flag is:
 ```text
 LYKNCTF{n01sy_CRT_w1th_K4nn4n_3mb3dd1ng}
 ```
-
-## REDACTED FRAME
-
-The folder name points to **MH370** — the flight that went missing. Also, the link mentioned in the description is archived or deleted currently. So, using the Wayback Machine, found the PDF file which talks about the updates on the mission.
-
-Another noteworthy detail is that the picture shows `rscu74`, which is the callsign of the "US Navy P8 Poseidon" mentioned in the PDF. So we now know that the PDF and video should be from the same mission report.
-
-Since the PDF was dated 12 years ago, a YouTube search through the *Australian Maritime Safety Authority* channel for videos titled "**MH370** March 20" gives the video where the picture was taken.
-
-## CTFTIME
-
-The challenge description says to check CTFTime. So, checking the organizer of LYKNCTF, one of the team members had the flag in their description.
-
-## LYKNCTF crypto
 
 ### crypto/whispering
 
@@ -516,135 +418,7 @@ We have the decryption formula $P_i = D(C_i) \oplus C_{i-1}$. By controlling the
 
 Since this takes some time and in this CTF the challenge instances run for only 600 seconds, one can either save the current state to a file to avoid losing progress, or sit there and manually renew the instance periodically.
 
-## v1t CTF
-
-### osint/town-tour-2
-
-On searching the given image on Google Images and scrolling through the results, there is an image from a Vietnamese article that matches it almost completely. On translating the article to English we find that it is a VNPT (Vietnam's state-owned telecom company) office in Pho Son Tay, Hanoi.
-
-Opening the location in Google Street View confirms this. Looking for supermarkets near this office, we can find Lan Chi Mart located just a short distance away.
-
-Flag - `v1t{Lan_Chi_Mart}`
-
-## LYKN CTF — Extended Write-up (OSINT, Crypto, Misc & Reversing)
-
-### Challenge 1 — Remedy
-
-**Category:** Miscellaneous / Forensics
-
-This is one of the basic challenges for hiding data in the form of metadata of an image.
-
-![Challenge description for Remedy](../../assets/lyknctf/figure-01.jpg)
-![Challenge attachment for Remedy](../../assets/lyknctf/figure-02.jpg)
-
-**Approach and Solution**
-
-Used the mentioned below commands for the retrieval of the flag:
-
-1. `exiftool challenge.png` — used this command for getting all the metadata. Found the description a bit suspicious: `6d14166842b6ecb67622284a65bde8a87e03344564bde3ab7e1e324b648dc4a87e0a2f4976bdffbd7e0233435ea6cbb45c`.
-2. Thought of XOR encryption, using the first 8 blocks of the text as the XOR for the letter `LYKNCTF`, found a repeating pattern and the key: `21 4d 5d 26 01 e2 aa cd`.
-3. Applying that exact 8-byte key across the rest of the hexadecimal string reveals the plaintext message block-by-block:
-
-| Block | Hex | Plaintext |
-|---|---|---|
-| 1 | `6d14166842b6ecb6` | `LYKNCTF{` |
-| 2 | `7622284a65bde8a8` | `Would_Be` |
-| 3 | `7e03344564bde3ab` | `_Nice_If` |
-| 4 | `7e1e324b648dc4a8` | `_Someone` |
-| 5 | `7e0a2f4976bdffbd` | `_Grow_Up` |
-| 6 | `7e0233435ea6cbb4` | `_One_Day` |
-| Final byte | `5c` | `}` |
-
-Flag: `LYKNCTF{Would_Be_Nice_If_Someone_Grow_Up_One_Day}`
-
-### Challenge 2 — Static
-
-**Category:** Miscellaneous / OSINT
-
-This is one of the challenges of analyzing a video and checking for hidden information mentioned in it, in the form of some sort of symbol from another language.
-
-![Challenge description for Static](../../assets/lyknctf/figure-03.jpg)
-
-**Approach and Solution**
-
-1. Watched the video at `https://www.youtube.com/watch?v=KlTNKOnfXFk`, and found that the character is using flag semaphore for giving a message.
-2. The video from 2:31–2:33 depicts a word that is being repeated in the next 3 second duration, as the challenge description said to grab the word that is repeated. The word was `DONTGO`.
-3. Used the following screenshots for detecting the word:
-
-![Semaphore screenshots and combined sequence](../../assets/lyknctf/figure-16.jpg)
-
-Flag: `LYKNCTF{DONTGO}`
-
-### Challenge 3 — Miss My School
-
-**Category:** OSINT (Open Source Intelligence)
-
-This is a classic OSINT challenge for finding the name of the school in which the author of the challenge used to study, with the image of the school shared as an attachment.
-
-![Challenge description for Miss My School](../../assets/lyknctf/figure-17.jpg)
-![Image of the school attached with the challenge](../../assets/lyknctf/figure-18.jpg)
-
-**Approach and Solution**
-
-1. Uploaded the picture on Google Images for finding similar images, found that the name of the school is Trường Tiểu học Long Biên.
-
-![Google Image search result confirming the school name](../../assets/lyknctf/figure-19.jpg)
-
-Flag: `LYKNCTF{long_bien_elementary}`
-
-### Challenge 4 — Unnamed Merchant
-
-**Category:** OSINT (Open Source Intelligence)
-
-This is a classic OSINT challenge for finding information about an object described online. In this challenge we have to find a civilian vessel mentioned in the records of AMSA's public MH370 timeline records — the vessel that was closest to the Southern Indian Ocean during the Indian Ocean Search Phase.
-
-![Challenge description for Unnamed Merchant](../../assets/lyknctf/figure-20.jpg)
-
-**Approach and Solution**
-
-1. Used an LLM to help find information regarding the description and looked for reports mentioned online. Found all the required credentials for the flag.
-
-![LLM-assisted research into the AMSA MH370 timeline records](../../assets/lyknctf/figure-21.jpg)
-
-The link for the final report of the search: `https://www.atsb.gov.au/sites/default/files/media/5773565/operational-search-for-mh370_final_3oct2017.pdf`
-
-Also used:
-- `https://www.offshore-energy.biz/still-no-sign-of-the-missing-flight-mh370/`
-- `http://cbsnews.com/news/malaysia-airlines-flight-370-search-equipment-ranges-from-sophisticated-to-simple/`
-- `https://www.theguardian.com/world/2014/mar/20/mh370-two-possible-objects-may-have-been-found-in-australian-search-zone`
-
-2. Formed all the credentials in the required order and got the flag:
-   - Vessel Name — `HOEGH_ST_PETERSBURG`
-   - IMO — `9420045`
-   - MMSI — `257366000`
-   - Number of crew — `19`
-   - Nationality — `FILIPINO`
-
-Flag: `LYKN{HOEGH_ST_PETERSBURG_9420045_257366000_19_FILIPINO}`
-
-### Challenge 5 — Important Debris
-
-**Category:** OSINT (Open Source Intelligence)
-
-In this challenge we needed to find information about a debris report describing several pieces from Madagascar, where one item stands out because investigators could link a small marking to a Boeing cabin component.
-
-![Challenge description for Important Debris](../../assets/lyknctf/figure-22.jpg)
-
-**Approach and Solution**
-
-1. Used an LLM to find information regarding the description and looked for reports mentioned online.
-
-![Debris report referenced during the investigation, with URL](../../assets/lyknctf/figure-23.jpg)
-![Detail of the marking linked to the Boeing cabin component](../../assets/lyknctf/figure-24.jpg)
-
-2. Formed all the credentials in the required order and got the flag:
-   - Item — `ITEM31`
-   - Marker — `BAC27WPPS61`
-   - Specification — `BMS4-20`
-
-Flag: `LYKN{ITEM31_BAC27WPPS61_BMS4-20}`
-
-### Challenge 6 — Hash & Dash
+### Hash & Dash
 
 **Category:** Cryptography
 
@@ -826,30 +600,371 @@ Ran with `python3 solve.py 51.79.140.18 11240`.
 
 Flag: `LYKNCTF{5c03b69c71014f67950b8296420d69cd}`
 
-### Challenge 7 — Route to Nowhere
+### Sleepless Machine
 
-**Category:** OSINT (Open Source Intelligence)
+**Category:** Cryptography
 
-Given an image of a place in Hanoi, we need to find the nearest bus stop to this location.
+A cryptographic challenge involving a vulnerability with the vectors and dimensions of a lattice.
 
-![Challenge description for Route to Nowhere](../../assets/lyknctf/figure-26.jpg)
-![Attached image of the place in Hanoi](../../assets/lyknctf/figure-27.jpg)
-![Additional reference images for the challenge](../../assets/lyknctf/figure-28.jpg)
+![Challenge description for Sleepless Machine](../../assets/lyknctf/figure-43.jpg)
+
+I solved this challenge with the help of an LLM. The challenge involves some fairly involved mathematics.
+
+**1. The extremely short vector (the LLL magnet)**
+
+When the server generated the public key $h(x) \equiv g(x) \cdot f^{-1}(x) \pmod{x^N - 1, Q}$, it used polynomials where coefficients were strictly ternary ($\{-1, 0, 1\}$) with a very low density of non-zero terms (36%).
+
+If you look at the Euclidean length (norm) of a typical random vector in this 254-dimensional lattice modulo $Q = 4093$, its length is massive:
+
+$$\text{Average Vector Length} \approx \sqrt{N \cdot Q} \approx \sqrt{127 \cdot 4093} \approx 46{,}125$$
+
+However, the secret vector $(f, g)$ only contains tiny $\{-1, 0, 1\}$ numbers. Its Euclidean length is:
+
+$$\text{Secret Vector Length} = \sqrt{\sum f_i^2 + \sum g_i^2} \approx \sqrt{2 \cdot 127 \cdot 0.36} \approx 9.5$$
+
+The secret vector is ~4,800 times shorter than the surrounding lattice. Because of this massive gap, lattice reduction algorithms like LLL and BKZ don't even have to work hard — they act like a powerful magnet, snapping directly onto this ultra-short vector in just a few seconds.
+
+**2. The hall of mirrors (why raw LLL wasn't enough)**
+
+If LLL finds the short vector so easily, why do we need progressive BKZ and precision tweaks? Because in a cyclic polynomial ring modulo $x^N - 1$, any cyclic shift (rotation) of the secret polynomial has the exact same Euclidean length:
+
+$$\|f(x)\| = \|x \cdot f(x)\| = \|x^2 \cdot f(x)\| = \cdots = \|x^{126} \cdot f(x)\|$$
+
+When LLL reduces the lattice, it lands in a "hall of mirrors" — it will hand you one of the 127 possible cyclic rotations of $f(x)$ (or its negative orientation $-f(x)$), but it does not know which specific rotation the server originally generated.
+
+Because the challenge derived the AES key using `weighted_trace` — a function that multiplies each coefficient by its index $(i + 1)$ — the key derivation is not shift-invariant. Using the wrong rotation from LLL's output means the AES decryption tag check fails.
+
+**3. The GPS anchor (the even/odd parity leakage)**
+
+This is where the author's intentional "leakage" ($s_{even}$ and $s_{odd}$) defeats the hall of mirrors.
+
+Because $N = 127$ is odd, shifting a polynomial cyclically by 1 position swaps the indices of all coefficients:
+
+- What was at index 0 (even) moves to index 1 (odd).
+- What was at index 1 (odd) moves to index 2 (even).
+- What was at index 126 (even) wraps around to index 0 (even).
+
+This means every one of the 127 rotations produces a unique, predictable fingerprint of even-indexed and odd-indexed coefficient sums. By checking the LLL candidate vector against the server's leaked sums, the script acts like a GPS: it instantly filters out the 126 "mirage" rotations, locks onto the exact alignment the server used, and derives the correct AES key.
 
 **Approach and Solution**
 
-1. Went to the VinBus website, found the route number mentioned on the bus in the first image, went to this route, and started looking for all the stops mentioned on the same route.
+1. First ran the solver locally to check correct execution of the logic, then ran it on the actual server.
 
-![VinBus route lookup for the number identified on the bus](../../assets/lyknctf/figure-30.jpg)
+![Running the solver against the live server](../../assets/lyknctf/figure-44.jpg)
 
-2. Used the names of the stops on Google Maps, and looked for the pond or lake nearby — found the bus stop on the return route of Route 146.
-3. The name of the bus stop is Điếm Canh Đê Phù Dực.
+Used the following code, generated with the help of an LLM, to solve the challenge:
 
-![Google Maps view of the identified bus stop](../../assets/lyknctf/figure-31.jpg)
+```python
+import json
+import socket
+import sys
+from random import Random as PyRandom
+from Crypto.Cipher import AES
+from challenge_gen import _derive_key, generate_instance
+from ntru_core import sum_even_odd, weighted_trace
+from sage.all import *
 
-Flag: `LYKNCTF{diem_canh_de_phu_duc}`
+def safe_bkz(M, bs):
+    """Runs BKZ using extended precision ('qd', 'dd', 'ld') to prevent Babai
+    infinite loops. Never falls back to dangerous 53-bit float math!"""
+    # 1. Try Sage's wrapper with non-hyphenated ('qd', 'dd') and hyphenated names
+    for kw in ["fp", "float_type"]:
+        for val in ["qd", "dd", "ld", "long double", "mpfr", "q-d", "d-d"]:
+            try:
+                return M.BKZ(block_size=bs, **{kw: val})
+            except Exception:
+                continue
 
-### Challenge 8 — Waguri2
+    # 2. Try calling fpylll directly if Sage wrapper strings fail
+    try:
+        from fpylll import BKZ as fpylll_BKZ, BKZParam, IntegerMatrix
+        A = IntegerMatrix.from_matrix(M)
+        for val in ["qd", "dd", "ld", "long double", "q-d", "d-d"]:
+            try:
+                param = BKZParam(block_size=bs, float_type=val)
+                fpylll_BKZ.reduction(A, param)
+                return A.to_matrix(Matrix(ZZ, M.nrows(), M.ncols()))
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+    # 3. SAFETY NET: NEVER call plain 53-bit M.BKZ() as it causes Babai crashes!
+    # Instead, use exact NTL deep LLL (delta=0.9999), which achieves BKZ quality stably.
+    print(" [!] High-precision BKZ flags unavailable. Using exact NTL Deep LLL...", flush=True)
+    try:
+        return M.LLL(delta=0.9999, algorithm="NTL:LLL")
+    except Exception:
+        return M.LLL(delta=0.9999)
+
+def check_basis(M, se_f, so_f, se_g, so_g, N, Q, Q_PRIME, enc):
+    """Scans the lattice basis, tests cyclic shifts, and verifies via AES decryption."""
+    nonce = bytes.fromhex(enc["nonce"])
+    ciphertext = bytes.fromhex(enc["ciphertext"])
+    tag = bytes.fromhex(enc["tag"])
+
+    for row in M:
+        f_cand = list(row[:N])
+        g_cand = list(row[N:])
+        if all(c == 0 for c in f_cand):
+            continue
+
+        for sign in [1, -1]:
+            f_try = [sign * x for x in f_cand]
+            g_try = [sign * x for x in g_cand]
+
+            for shift in range(N):
+                f_rot = [f_try[(i - shift) % N] for i in range(N)]
+                g_rot = [g_try[(i - shift) % N] for i in range(N)]
+
+                if (
+                    sum_even_odd(f_rot, N) == (se_f, so_f)
+                    and sum_even_odd(g_rot, N) == (se_g, so_g)
+                ):
+                    s_alg = weighted_trace(f_rot, g_rot, N, Q_PRIME)
+                    key = _derive_key(s_alg, N, Q, Q_PRIME)
+                    cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)
+                    try:
+                        flag = cipher.decrypt_and_verify(ciphertext, tag)
+                        return f_rot, g_rot, flag
+                    except Exception:
+                        continue
+    return None, None, None
+
+def solve_instance(public_instance):
+    print("[*] Extracting parameters...", flush=True)
+    params = public_instance["parameters"]
+    N = params["N"]
+    Q = params["q"]
+    Q_PRIME = params["q_prime"]
+    h = public_instance["public_key"]["h"]
+    leakage = public_instance["leakage"]
+    enc = public_instance["encrypted_flag"]
+
+    se_f, so_f = leakage["f_even_sum"], leakage["f_odd_sum"]
+    se_g, so_g = leakage["g_even_sum"], leakage["g_odd_sum"]
+
+    print(f"[*] Building 2N-dimensional NTRU lattice (Dimension: {2*N})...", flush=True)
+    M = Matrix(ZZ, 2 * N, 2 * N)
+    for i in range(N):
+        M[i, i] = 1
+        for j in range(N):
+            M[i, N + ((i + j) % N)] = h[j]
+    for i in range(N):
+        M[N + i, N + i] = Q
+
+    # Step 1: Fast C++ LLL reduction (~3 seconds)
+    print("[*] Step 1: Running fast C++ LLL reduction (~3-5 seconds)...", flush=True)
+    M = M.LLL(delta=0.99)
+
+    print("[*] Checking LLL basis for secret polynomial...", flush=True)
+    f_secret, g_secret, flag = check_basis(M, se_f, so_f, se_g, so_g, N, Q, Q_PRIME, enc)
+
+    # Step 2: Progressive BKZ with precision-locked safe_bkz (100% crash-proof)
+    if flag is None:
+        print("[*] Step 2: Starting high-speed precision-locked BKZ (~10-20s)...", flush=True)
+        for bs in [15, 20, 25, 30]:
+            print(f" -> Running safe BKZ with block_size={bs}...", flush=True)
+            M = safe_bkz(M, bs)
+            f_secret, g_secret, flag = check_basis(M, se_f, so_f, se_g, so_g, N, Q, Q_PRIME, enc)
+            if flag is not None:
+                print(f"[+] True secret polynomial confirmed at block_size={bs}!", flush=True)
+                break
+
+    if flag is None:
+        print("[-] Failed to find verified target polynomial in BKZ basis.", flush=True)
+        return
+
+    print("\n" + "=" * 50, flush=True)
+    print(f"[+] FLAG: {flag.decode()}", flush=True)
+    print("=" * 50 + "\n", flush=True)
+
+def test_local():
+    print("[*] Running LOCAL verification test...", flush=True)
+    rng = PyRandom(1337)
+    test_flag = "LYKNCTF{test_local_lattice_reduction_success}"
+    inst, _ = generate_instance(test_flag, rng)
+    solve_instance(inst)
+
+def connect_and_solve(host, port):
+    print(f"[*] Connecting to {host}:{port}...", flush=True)
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(15)
+            s.connect((host, port))
+            data = ""
+            while True:
+                try:
+                    chunk = s.recv(4096).decode("utf-8", errors="ignore")
+                    if not chunk:
+                        break
+                    data += chunk
+                    if "{" in data and "}" in data:
+                        try:
+                            json_start = data.find("{")
+                            json_end = data.rfind("}") + 1
+                            instance_data = json.loads(data[json_start:json_end])
+                            break
+                        except Exception:
+                            continue
+                except socket.timeout:
+                    break
+
+            if not data.strip():
+                print("[-] Received empty response. Is the CTF instance expired?", flush=True)
+                return
+
+            json_start = data.find("{")
+            json_end = data.rfind("}") + 1
+            if json_start == -1 or json_end == 0:
+                print("[-] No valid JSON found in server response:", flush=True)
+                print(data, flush=True)
+                return
+
+            instance_data = json.loads(data[json_start:json_end])
+            solve_instance(instance_data)
+    except Exception as e:
+        print(f"[-] Connection or parsing error: {e}", flush=True)
+
+if __name__ == "__main__":
+    # MODE 1: Local test disabled for live capture
+    # test_local()
+
+    # MODE 2: Active connection to your live CTF challenge server!
+    HOST = "51.79.140.18"
+    PORT = 11040  # <-- Make sure this matches your active port!
+    connect_and_solve(HOST, PORT)
+```
+
+Flag: `LYKNCTF{53a85fd9fd0742d798f539cbce6adf83}`
+
+## Pwn
+
+### Definitely the Oldest tric
+
+I first checked the binary using basic tools:
+
+```bash
+file chall
+strings chall
+objdump -d -Mintel chall
+```
+
+The program asks for the length of our buffer. It checks if the length is greater than `80`. So normally, anything above `80` should be rejected. After the check, the program stores the length in only **1 byte**.
+
+So if we enter `-1`, the check passes because `-1 <= 80`. But when `-1` is stored as one byte, it becomes `0xff = 255`. So the program ends up reading `255` bytes into a smaller stack buffer. This gives us a stack buffer overflow.
+
+Exploiting this, I got the flag:
+
+```text
+LYKNCTF{If_y0u_can_s0lv3_Thi5_chall_Th3n_y0ur3_4n_4bs0lute_femb1}
+```
+
+## Rev
+
+### Screenshot blocking app
+
+For this challenge I first tried to analyse the binary in Ghidra:
+
+1. Open the Symbol Tree.
+2. Go to Imports.
+3. Search for screenshot / window-related Windows API functions.
+
+While I was doing it I also searched Google for the command functions which control screenshot blocking and all that. From that I got to know about the function `SetWindowDisplayAffinity`. I tried it and by coincidence this was the correct flag.
+
+```text
+LYKNCTF{setwindowdisplayaffinity}
+```
+
+### Flower-Themed Esolang
+
+As given in the challenge, I checked if this text somehow represents any esolang. The file contained many repeated tokens such as:
+
+```text
+usami_shohei
+waguri_kaoruko
+yorita_ayato
+tsumugi_rintaro
+hoshina_subaru
+natsusawa_saku
+kaoru_hana
+```
+
+From this I figured out that these must represent some code for the esolang, and I started with Brainfuck since it's famous and usually used in CTFs. Brainfuck has commands like:
+
+```text
++ - < > [ ] ,
+```
+
+There was no output command because the program only checks input. If the input is correct, it exits — otherwise it just loops forever, and I used this to map the commands.
+
+After decoding it I just ran a loop checking byte by byte for the Brainfuck program — if it moved to the next input instruction that means the byte was correct. Doing this I found the flag.
+
+```text
+LYKNCTF{K40RU_H4N4_W4_R1N_T0_S4KU}
+```
+
+### serial.exe
+
+The program opens a GUI window and asks for a serial. If the correct serial is entered, the program says that the serial itself is the flag.
+
+First, I checked the file type:
+
+```bash
+file Serial.exe
+```
+
+Then I checked printable strings:
+
+```bash
+strings -a Serial.exe
+```
+
+Some useful strings were visible:
+
+```text
+Serial format is LYKNCTF{ + 24 chars + }.
+Serial Check - OK
+Serial accepted!
+That serial is your flag.
+```
+
+So from this we know that there are 8 characters for `LYKNCTF{`, 24 characters inside, and 1 character for `}`.
+
+In the disassembler, the program reads the user input via `GetDlgItemTextA`. After reading the input, it checks the length:
+
+```asm
+cmp eax, 0x21
+```
+
+`0x21` in decimal is `33`, so the input must be exactly 33 characters long. Then it checks the prefix `LYKNCTF{` and the last character `}`. So the input must look like `LYKNCTF{..24 times}`.
+
+The 24 inner characters are checked one by one. For each character:
+
+1. The program uses the current character.
+2. It mixes it with a seed value.
+3. It does operations like addition, XOR, multiplication etc.
+4. It produces a 16-bit result.
+5. That result is compared with a target table stored inside the binary.
+
+The target table contains 24 values, one for each character. The checker also calculates a seed from the program's own `.text` section — this means the program hashes part of itself and uses that hash in the serial check. For this binary, the seed calculation gives:
+
+```text
+seed0 = 0x613cdcaa
+seed1 = 0xc499790f
+```
+
+One thing I noticed was that the result of one character is used while checking the next character. Because of this, we must solve the characters in order. For each position, we can brute-force all possible byte values from `0` to `255`, run the same calculation as the binary, and compare the lower 16 bits with the target value. If it matches, that character is correct — save the full result and use it for the next position.
+
+This is very fast because we only try `24 * 256 = 6144` possibilities.
+
+So, after solving this the final flag was:
+
+```text
+LYKNCTF{Dyn4m1c_0nly_LYKN_2026!!}
+```
+
+### Waguri2
 
 **Category:** Miscellaneous / Reverse Engineering
 
@@ -1056,7 +1171,7 @@ while True:
 
 Flag: `LYKNCTF{K40RU_H4N4_W4_R1N_T0_S4KU}`
 
-### Challenge 9 — Inferior Student
+### Inferior Student
 
 **Category:** Reverse Engineering
 
@@ -1427,7 +1542,119 @@ if __name__ == '__main__':
 
 Flag: `LYKNCTF{Im_At_The_PayPhone_Tryin_To_Home_Allof_My_change_1_Spent_0n_u_Where_have_ThE_T1m3S_G0n3_B4bY_Its_Wr0nG_wh3rE_aRe_Th3_Pl4nS_W3_M4d3_F0r_2}`
 
-### Challenge 10 — Far Away
+## OSINT
+
+### Static
+
+**Category:** Miscellaneous / OSINT
+
+This is one of the challenges of analyzing a video and checking for hidden information mentioned in it, in the form of some sort of symbol from another language.
+
+![Challenge description for Static](../../assets/lyknctf/figure-03.jpg)
+
+**Approach and Solution**
+
+1. Watched the video at `https://www.youtube.com/watch?v=KlTNKOnfXFk`, and found that the character is using flag semaphore for giving a message.
+2. The video from 2:31–2:33 depicts a word that is being repeated in the next 3 second duration, as the challenge description said to grab the word that is repeated. The word was `DONTGO`.
+3. Used the following screenshots for detecting the word:
+
+![Semaphore screenshots and combined sequence](../../assets/lyknctf/figure-16.jpg)
+
+Flag: `LYKNCTF{DONTGO}`
+
+### Miss My School
+
+**Category:** OSINT (Open Source Intelligence)
+
+This is a classic OSINT challenge for finding the name of the school in which the author of the challenge used to study, with the image of the school shared as an attachment.
+
+![Challenge description for Miss My School](../../assets/lyknctf/figure-17.jpg)
+![Image of the school attached with the challenge](../../assets/lyknctf/figure-18.jpg)
+
+**Approach and Solution**
+
+1. Uploaded the picture on Google Images for finding similar images, found that the name of the school is Trường Tiểu học Long Biên.
+
+![Google Image search result confirming the school name](../../assets/lyknctf/figure-19.jpg)
+
+Flag: `LYKNCTF{long_bien_elementary}`
+
+### Unnamed Merchant
+
+**Category:** OSINT (Open Source Intelligence)
+
+This is a classic OSINT challenge for finding information about an object described online. In this challenge we have to find a civilian vessel mentioned in the records of AMSA's public MH370 timeline records — the vessel that was closest to the Southern Indian Ocean during the Indian Ocean Search Phase.
+
+![Challenge description for Unnamed Merchant](../../assets/lyknctf/figure-20.jpg)
+
+**Approach and Solution**
+
+1. Used an LLM to help find information regarding the description and looked for reports mentioned online. Found all the required credentials for the flag.
+
+![LLM-assisted research into the AMSA MH370 timeline records](../../assets/lyknctf/figure-21.jpg)
+
+The link for the final report of the search: `https://www.atsb.gov.au/sites/default/files/media/5773565/operational-search-for-mh370_final_3oct2017.pdf`
+
+Also used:
+- `https://www.offshore-energy.biz/still-no-sign-of-the-missing-flight-mh370/`
+- `http://cbsnews.com/news/malaysia-airlines-flight-370-search-equipment-ranges-from-sophisticated-to-simple/`
+- `https://www.theguardian.com/world/2014/mar/20/mh370-two-possible-objects-may-have-been-found-in-australian-search-zone`
+
+2. Formed all the credentials in the required order and got the flag:
+   - Vessel Name — `HOEGH_ST_PETERSBURG`
+   - IMO — `9420045`
+   - MMSI — `257366000`
+   - Number of crew — `19`
+   - Nationality — `FILIPINO`
+
+Flag: `LYKN{HOEGH_ST_PETERSBURG_9420045_257366000_19_FILIPINO}`
+
+### Important Debris
+
+**Category:** OSINT (Open Source Intelligence)
+
+In this challenge we needed to find information about a debris report describing several pieces from Madagascar, where one item stands out because investigators could link a small marking to a Boeing cabin component.
+
+![Challenge description for Important Debris](../../assets/lyknctf/figure-22.jpg)
+
+**Approach and Solution**
+
+1. Used an LLM to find information regarding the description and looked for reports mentioned online.
+
+![Debris report referenced during the investigation, with URL](../../assets/lyknctf/figure-23.jpg)
+![Detail of the marking linked to the Boeing cabin component](../../assets/lyknctf/figure-24.jpg)
+
+2. Formed all the credentials in the required order and got the flag:
+   - Item — `ITEM31`
+   - Marker — `BAC27WPPS61`
+   - Specification — `BMS4-20`
+
+Flag: `LYKN{ITEM31_BAC27WPPS61_BMS4-20}`
+
+### Route to Nowhere
+
+**Category:** OSINT (Open Source Intelligence)
+
+Given an image of a place in Hanoi, we need to find the nearest bus stop to this location.
+
+![Challenge description for Route to Nowhere](../../assets/lyknctf/figure-26.jpg)
+![Attached image of the place in Hanoi](../../assets/lyknctf/figure-27.jpg)
+![Additional reference images for the challenge](../../assets/lyknctf/figure-28.jpg)
+
+**Approach and Solution**
+
+1. Went to the VinBus website, found the route number mentioned on the bus in the first image, went to this route, and started looking for all the stops mentioned on the same route.
+
+![VinBus route lookup for the number identified on the bus](../../assets/lyknctf/figure-30.jpg)
+
+2. Used the names of the stops on Google Maps, and looked for the pond or lake nearby — found the bus stop on the return route of Route 146.
+3. The name of the bus stop is Điếm Canh Đê Phù Dực.
+
+![Google Maps view of the identified bus stop](../../assets/lyknctf/figure-31.jpg)
+
+Flag: `LYKNCTF{diem_canh_de_phu_duc}`
+
+### Far Away
 
 **Category:** OSINT (Open Source Intelligence)
 
@@ -1445,7 +1672,7 @@ The link for the image mentioned: `https://drive.google.com/drive/folders/1zJ5tO
 
 Flag: `LYKNCTF{ba_vi_1296m}`
 
-### Challenge 11 — Far Away Revenge
+### Far Away Revenge
 
 **Category:** OSINT (Open Source Intelligence)
 
@@ -1469,240 +1696,18 @@ The link for the image mentioned: `https://drive.google.com/drive/folders/1zJ5tO
 
 Flag: `LYKNCTF{delta_floor_4_21.01_105.52}`
 
-### Challenge 12 — Sleepless Machine
+### REDACTED FRAME
 
-**Category:** Cryptography
+The folder name points to **MH370** — the flight that went missing. Also, the link mentioned in the description is archived or deleted currently. So, using the Wayback Machine, found the PDF file which talks about the updates on the mission.
 
-A cryptographic challenge involving a vulnerability with the vectors and dimensions of a lattice.
+Another noteworthy detail is that the picture shows `rscu74`, which is the callsign of the "US Navy P8 Poseidon" mentioned in the PDF. So we now know that the PDF and video should be from the same mission report.
 
-![Challenge description for Sleepless Machine](../../assets/lyknctf/figure-43.jpg)
+Since the PDF was dated 12 years ago, a YouTube search through the *Australian Maritime Safety Authority* channel for videos titled "**MH370** March 20" gives the video where the picture was taken.
 
-I solved this challenge with the help of an LLM. The challenge involves some fairly involved mathematics.
+### osint/town-tour-2
 
-**1. The extremely short vector (the LLL magnet)**
+On searching the given image on Google Images and scrolling through the results, there is an image from a Vietnamese article that matches it almost completely. On translating the article to English we find that it is a VNPT (Vietnam's state-owned telecom company) office in Pho Son Tay, Hanoi.
 
-When the server generated the public key $h(x) \equiv g(x) \cdot f^{-1}(x) \pmod{x^N - 1, Q}$, it used polynomials where coefficients were strictly ternary ($\{-1, 0, 1\}$) with a very low density of non-zero terms (36%).
+Opening the location in Google Street View confirms this. Looking for supermarkets near this office, we can find Lan Chi Mart located just a short distance away.
 
-If you look at the Euclidean length (norm) of a typical random vector in this 254-dimensional lattice modulo $Q = 4093$, its length is massive:
-
-$$\text{Average Vector Length} \approx \sqrt{N \cdot Q} \approx \sqrt{127 \cdot 4093} \approx 46{,}125$$
-
-However, the secret vector $(f, g)$ only contains tiny $\{-1, 0, 1\}$ numbers. Its Euclidean length is:
-
-$$\text{Secret Vector Length} = \sqrt{\sum f_i^2 + \sum g_i^2} \approx \sqrt{2 \cdot 127 \cdot 0.36} \approx 9.5$$
-
-The secret vector is ~4,800 times shorter than the surrounding lattice. Because of this massive gap, lattice reduction algorithms like LLL and BKZ don't even have to work hard — they act like a powerful magnet, snapping directly onto this ultra-short vector in just a few seconds.
-
-**2. The hall of mirrors (why raw LLL wasn't enough)**
-
-If LLL finds the short vector so easily, why do we need progressive BKZ and precision tweaks? Because in a cyclic polynomial ring modulo $x^N - 1$, any cyclic shift (rotation) of the secret polynomial has the exact same Euclidean length:
-
-$$\|f(x)\| = \|x \cdot f(x)\| = \|x^2 \cdot f(x)\| = \cdots = \|x^{126} \cdot f(x)\|$$
-
-When LLL reduces the lattice, it lands in a "hall of mirrors" — it will hand you one of the 127 possible cyclic rotations of $f(x)$ (or its negative orientation $-f(x)$), but it does not know which specific rotation the server originally generated.
-
-Because the challenge derived the AES key using `weighted_trace` — a function that multiplies each coefficient by its index $(i + 1)$ — the key derivation is not shift-invariant. Using the wrong rotation from LLL's output means the AES decryption tag check fails.
-
-**3. The GPS anchor (the even/odd parity leakage)**
-
-This is where the author's intentional "leakage" ($s_{even}$ and $s_{odd}$) defeats the hall of mirrors.
-
-Because $N = 127$ is odd, shifting a polynomial cyclically by 1 position swaps the indices of all coefficients:
-
-- What was at index 0 (even) moves to index 1 (odd).
-- What was at index 1 (odd) moves to index 2 (even).
-- What was at index 126 (even) wraps around to index 0 (even).
-
-This means every one of the 127 rotations produces a unique, predictable fingerprint of even-indexed and odd-indexed coefficient sums. By checking the LLL candidate vector against the server's leaked sums, the script acts like a GPS: it instantly filters out the 126 "mirage" rotations, locks onto the exact alignment the server used, and derives the correct AES key.
-
-**Approach and Solution**
-
-1. First ran the solver locally to check correct execution of the logic, then ran it on the actual server.
-
-![Running the solver against the live server](../../assets/lyknctf/figure-44.jpg)
-
-Used the following code, generated with the help of an LLM, to solve the challenge:
-
-```python
-import json
-import socket
-import sys
-from random import Random as PyRandom
-from Crypto.Cipher import AES
-from challenge_gen import _derive_key, generate_instance
-from ntru_core import sum_even_odd, weighted_trace
-from sage.all import *
-
-def safe_bkz(M, bs):
-    """Runs BKZ using extended precision ('qd', 'dd', 'ld') to prevent Babai
-    infinite loops. Never falls back to dangerous 53-bit float math!"""
-    # 1. Try Sage's wrapper with non-hyphenated ('qd', 'dd') and hyphenated names
-    for kw in ["fp", "float_type"]:
-        for val in ["qd", "dd", "ld", "long double", "mpfr", "q-d", "d-d"]:
-            try:
-                return M.BKZ(block_size=bs, **{kw: val})
-            except Exception:
-                continue
-
-    # 2. Try calling fpylll directly if Sage wrapper strings fail
-    try:
-        from fpylll import BKZ as fpylll_BKZ, BKZParam, IntegerMatrix
-        A = IntegerMatrix.from_matrix(M)
-        for val in ["qd", "dd", "ld", "long double", "q-d", "d-d"]:
-            try:
-                param = BKZParam(block_size=bs, float_type=val)
-                fpylll_BKZ.reduction(A, param)
-                return A.to_matrix(Matrix(ZZ, M.nrows(), M.ncols()))
-            except Exception:
-                continue
-    except Exception:
-        pass
-
-    # 3. SAFETY NET: NEVER call plain 53-bit M.BKZ() as it causes Babai crashes!
-    # Instead, use exact NTL deep LLL (delta=0.9999), which achieves BKZ quality stably.
-    print(" [!] High-precision BKZ flags unavailable. Using exact NTL Deep LLL...", flush=True)
-    try:
-        return M.LLL(delta=0.9999, algorithm="NTL:LLL")
-    except Exception:
-        return M.LLL(delta=0.9999)
-
-def check_basis(M, se_f, so_f, se_g, so_g, N, Q, Q_PRIME, enc):
-    """Scans the lattice basis, tests cyclic shifts, and verifies via AES decryption."""
-    nonce = bytes.fromhex(enc["nonce"])
-    ciphertext = bytes.fromhex(enc["ciphertext"])
-    tag = bytes.fromhex(enc["tag"])
-
-    for row in M:
-        f_cand = list(row[:N])
-        g_cand = list(row[N:])
-        if all(c == 0 for c in f_cand):
-            continue
-
-        for sign in [1, -1]:
-            f_try = [sign * x for x in f_cand]
-            g_try = [sign * x for x in g_cand]
-
-            for shift in range(N):
-                f_rot = [f_try[(i - shift) % N] for i in range(N)]
-                g_rot = [g_try[(i - shift) % N] for i in range(N)]
-
-                if (
-                    sum_even_odd(f_rot, N) == (se_f, so_f)
-                    and sum_even_odd(g_rot, N) == (se_g, so_g)
-                ):
-                    s_alg = weighted_trace(f_rot, g_rot, N, Q_PRIME)
-                    key = _derive_key(s_alg, N, Q, Q_PRIME)
-                    cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)
-                    try:
-                        flag = cipher.decrypt_and_verify(ciphertext, tag)
-                        return f_rot, g_rot, flag
-                    except Exception:
-                        continue
-    return None, None, None
-
-def solve_instance(public_instance):
-    print("[*] Extracting parameters...", flush=True)
-    params = public_instance["parameters"]
-    N = params["N"]
-    Q = params["q"]
-    Q_PRIME = params["q_prime"]
-    h = public_instance["public_key"]["h"]
-    leakage = public_instance["leakage"]
-    enc = public_instance["encrypted_flag"]
-
-    se_f, so_f = leakage["f_even_sum"], leakage["f_odd_sum"]
-    se_g, so_g = leakage["g_even_sum"], leakage["g_odd_sum"]
-
-    print(f"[*] Building 2N-dimensional NTRU lattice (Dimension: {2*N})...", flush=True)
-    M = Matrix(ZZ, 2 * N, 2 * N)
-    for i in range(N):
-        M[i, i] = 1
-        for j in range(N):
-            M[i, N + ((i + j) % N)] = h[j]
-    for i in range(N):
-        M[N + i, N + i] = Q
-
-    # Step 1: Fast C++ LLL reduction (~3 seconds)
-    print("[*] Step 1: Running fast C++ LLL reduction (~3-5 seconds)...", flush=True)
-    M = M.LLL(delta=0.99)
-
-    print("[*] Checking LLL basis for secret polynomial...", flush=True)
-    f_secret, g_secret, flag = check_basis(M, se_f, so_f, se_g, so_g, N, Q, Q_PRIME, enc)
-
-    # Step 2: Progressive BKZ with precision-locked safe_bkz (100% crash-proof)
-    if flag is None:
-        print("[*] Step 2: Starting high-speed precision-locked BKZ (~10-20s)...", flush=True)
-        for bs in [15, 20, 25, 30]:
-            print(f" -> Running safe BKZ with block_size={bs}...", flush=True)
-            M = safe_bkz(M, bs)
-            f_secret, g_secret, flag = check_basis(M, se_f, so_f, se_g, so_g, N, Q, Q_PRIME, enc)
-            if flag is not None:
-                print(f"[+] True secret polynomial confirmed at block_size={bs}!", flush=True)
-                break
-
-    if flag is None:
-        print("[-] Failed to find verified target polynomial in BKZ basis.", flush=True)
-        return
-
-    print("\n" + "=" * 50, flush=True)
-    print(f"[+] FLAG: {flag.decode()}", flush=True)
-    print("=" * 50 + "\n", flush=True)
-
-def test_local():
-    print("[*] Running LOCAL verification test...", flush=True)
-    rng = PyRandom(1337)
-    test_flag = "LYKNCTF{test_local_lattice_reduction_success}"
-    inst, _ = generate_instance(test_flag, rng)
-    solve_instance(inst)
-
-def connect_and_solve(host, port):
-    print(f"[*] Connecting to {host}:{port}...", flush=True)
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.settimeout(15)
-            s.connect((host, port))
-            data = ""
-            while True:
-                try:
-                    chunk = s.recv(4096).decode("utf-8", errors="ignore")
-                    if not chunk:
-                        break
-                    data += chunk
-                    if "{" in data and "}" in data:
-                        try:
-                            json_start = data.find("{")
-                            json_end = data.rfind("}") + 1
-                            instance_data = json.loads(data[json_start:json_end])
-                            break
-                        except Exception:
-                            continue
-                except socket.timeout:
-                    break
-
-            if not data.strip():
-                print("[-] Received empty response. Is the CTF instance expired?", flush=True)
-                return
-
-            json_start = data.find("{")
-            json_end = data.rfind("}") + 1
-            if json_start == -1 or json_end == 0:
-                print("[-] No valid JSON found in server response:", flush=True)
-                print(data, flush=True)
-                return
-
-            instance_data = json.loads(data[json_start:json_end])
-            solve_instance(instance_data)
-    except Exception as e:
-        print(f"[-] Connection or parsing error: {e}", flush=True)
-
-if __name__ == "__main__":
-    # MODE 1: Local test disabled for live capture
-    # test_local()
-
-    # MODE 2: Active connection to your live CTF challenge server!
-    HOST = "51.79.140.18"
-    PORT = 11040  # <-- Make sure this matches your active port!
-    connect_and_solve(HOST, PORT)
-```
-
-Flag: `LYKNCTF{53a85fd9fd0742d798f539cbce6adf83}`
+Flag - `v1t{Lan_Chi_Mart}`
