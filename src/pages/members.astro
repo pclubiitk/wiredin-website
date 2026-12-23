@@ -3,45 +3,11 @@ import BaseHead from "../components/BaseHead.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import { SITE_TITLE } from "../consts";
+import { currentMembers, y24Members, type Member } from "../data/members";
 
-const members = [
-	{
-		name: "Ketan",
-		role: "web",
-		quote: "0xc1ph3rf0x",
-		github: "Ketan-Agarwal",
-		instagram: "ketan__aggarwal",
-		discord: "granteast"
-	},
-	{
-		name: "Ashish Gautam",
-		role: "pwn · reversing",
-		// quote: "Trust nothing. Verify everything.",
-		github: "booker-de-witt",
-		instagram: "Coral_AshG",
-		discord: "imajinex"
-	},
-	{
-		name: "Shivam Sah",
-		role: "forensics",
-		// quote: "Sometimes it's the people no one imagines anything of who do the things that no one can imagine.",
-		github: "shivam-0806",
-	},
-	{
-		name: "Abhinav Raj",
-		role: "forensics · cryptography",
-		github: "AbhinavRaj24",
-		discord: "abhinav066977",
-		instagram: "abhinav_raj_06",
-	},
-	{
-		name: "Vishu Khare",
-		role: "cryptography · osint",
-		quote: "visk404",
-    github: "rocketpowerkille",
-    instagram: "vishukhare3444",
-    discord: "rocketpowerkille"
-	}
+const sections: { title: string; members: Member[]; current?: boolean }[] = [
+	{ title: "current team", members: currentMembers, current: true },
+	{ title: "Y24 team members", members: y24Members },
 ];
 ---
 
@@ -57,52 +23,57 @@ const members = [
 		<Header />
 		<main>
 			<h1>members</h1>
-			<p class="desc">Current team members.</p>
+			<p class="desc">WiredIn team members across batches.</p>
 
-			<div class="members">
-				{
-					members.map((m) => (
-						<div class="member">
-							<div class="member-top">
-								<span class="name">{m.name}</span>
-								<span class="role">{m.role}</span>
-							</div>
-							<p class="quote">{m.quote}</p>
-							<div class="handles">
-								{m.github && (
-									<a
-										href={`https://github.com/${m.github}`}
-										target="_blank"
-									>
-										gh/{m.github}
-									</a>
-								)}
-								{m.discord && (
-									<span>
-										dc/{m.discord}
-									</span>
-								)}
-								{m.twitter && (
-									<a
-										href={`https://x.com/${m.twitter}`}
-										target="_blank"
-									>
-										@{m.twitter}
-									</a>
-								)}
-								{m.instagram && (
-									<a
-										href={`https://instagram.com/${m.instagram}`}
-										target="_blank"
-									>
-										insta/{m.instagram}
-									</a>
-								)}
-							</div>
+			{
+				sections.map((section) => (
+					<section class:list={["section", { current: section.current }]}>
+						<h2>{section.title}</h2>
+						<div class="members">
+							{section.members.map((m) => (
+								<div class="member">
+									<div class="member-top">
+										<span class="name">{m.name}</span>
+										{m.role && <span class="role">{m.role}</span>}
+									</div>
+									{m.quote && <p class="quote">{m.quote}</p>}
+									<div class="handles">
+										{m.github && (
+											<a
+												href={`https://github.com/${m.github}`}
+												target="_blank"
+											>
+												gh/{m.github}
+											</a>
+										)}
+										{m.discord && (
+											<span>
+												dc/{m.discord}
+											</span>
+										)}
+										{m.twitter && (
+											<a
+												href={`https://x.com/${m.twitter}`}
+												target="_blank"
+											>
+												@{m.twitter}
+											</a>
+										)}
+										{m.instagram && (
+											<a
+												href={`https://instagram.com/${m.instagram}`}
+												target="_blank"
+											>
+												insta/{m.instagram}
+											</a>
+										)}
+									</div>
+								</div>
+							))}
 						</div>
-					))
-				}
-			</div>
+					</section>
+				))
+			}
 		</main>
 		<Footer />
 		<style>
@@ -117,6 +88,26 @@ const members = [
 				color: var(--fg-muted);
 				font-size: 13px;
 				margin-bottom: 2rem;
+			}
+
+			.section {
+				margin-bottom: 2.5rem;
+				border-bottom: 1px solid #505050;
+			}
+			.section:last-child {
+				margin-bottom: 0;
+			}
+			.section h2 {
+				font-size: 14px;
+				font-weight: 600;
+				text-transform: uppercase;
+				letter-spacing: 0.08em;
+				color: var(--fg-muted);
+				margin: 0 0 0.75rem;
+			}
+			.section.current h2 {
+				font-weight: 800;
+				font-size: 13px;
 			}
 
 			.members {
