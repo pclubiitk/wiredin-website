@@ -1,5 +1,5 @@
 ---
-title: "Hacking into IITK's Health Portal"
+title: "Hacking IITK's Health Portal"
 description: 'Pre-auth mass ATO, exposed data dumps, and more...'
 pubDate: 'December 23 2026'
 authors: ['Siddhesh Mande']
@@ -49,7 +49,7 @@ It gave me the token,  which I exchanged for his full session tokens. Drop those
 
 There were no new login alerts, making a breach practically impossible to detect. ALso no rate limits or CAPTCHAs, so a single script could have sequentially enumerated roll numbers across batches and harvested entire data in minutes.
 
-This is why those "annoying" CAPTCHAs are important. Or 2FA OTP verification which feels like unnecessary waste of time. 2FA could have easily prevented this completely,CAPTCHA or rate limting can stop the scripts. With none of those defenses, it's basically a massacre, nothing you could do to log the attacker out.
+This is why those "annoying" CAPTCHAs are important. Or 2FA OTP verification which feels like unnecessary waste of time. 2FA could have easily prevented this completely,CAPTCHA or rate limiting can stop the scripts. With none of those defenses, it's basically a massacre, nothing you could do to log the attacker out.
 
 The only relieving thing was that **this site was only available through the IITK campus LAN**, so no outsider on the internet could have pulled this off.
 
@@ -111,7 +111,7 @@ In production today, the old `/hcapi/redirect` route is completely dead (`410 Go
 | **Escalated to Director** | December 10, 2026 |
 | **Cryptographic SSO Handoff Deployed & Verified in Prod** | December 12, 2026 |
 
-With the growing usage AI agents to ship code faster, we're also seeing more basic auth and logic bugs slip straight into production. Writing code is cheaper than ever, which makes understanding what you're shipping, and verifying the security boundaries, more important than ever.
+With the growing usage of AI agents to ship code faster, we're also seeing more basic auth and logic bugs slip straight into production. Writing code is cheaper than ever, which makes understanding what you're shipping, and verifying the security boundaries, more important than ever.
 
 None of these attacks required exotic zero-days or memory corruption, just reading the traffic the browser was already sending carefully was enough.
 
