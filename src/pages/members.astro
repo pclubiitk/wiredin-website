@@ -3,11 +3,45 @@ import BaseHead from "../components/BaseHead.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import { SITE_TITLE } from "../consts";
-import { currentMembers, y24Members, type Member } from "../data/members";
 
-const sections: { title: string; members: Member[]; current?: boolean }[] = [
-	{ title: "current team", members: currentMembers, current: true },
-	{ title: "Y24 team members", members: y24Members },
+const members = [
+	{
+		name: "Ketan",
+		role: "web",
+		quote: "0xc1ph3rf0x",
+		github: "Ketan-Agarwal",
+		instagram: "ketan__aggarwal",
+		discord: "granteast"
+	},
+	{
+		name: "Ashish Gautam",
+		role: "pwn · reversing",
+		// quote: "Trust nothing. Verify everything.",
+		github: "booker-de-witt",
+		instagram: "Coral_AshG",
+		discord: "imajinex"
+	},
+	{
+		name: "Shivam Sah",
+		role: "forensics",
+		// quote: "Sometimes it's the people no one imagines anything of who do the things that no one can imagine.",
+		github: "shivam-0806",
+	},
+	{
+		name: "Abhinav Raj",
+		role: "forensics · cryptography",
+		github: "AbhinavRaj24",
+		discord: "abhinav066977",
+		instagram: "abhinav_raj_06",
+	},
+	{
+		name: "Vishu Khare",
+		role: "cryptography · osint",
+		quote: "visk404",
+    github: "rocketpowerkille",
+    instagram: "vishukhare3444",
+    discord: "rocketpowerkille"
+	}
 ];
 ---
 
@@ -23,60 +57,52 @@ const sections: { title: string; members: Member[]; current?: boolean }[] = [
 		<Header />
 		<main>
 			<h1>members</h1>
-			<p class="desc">WiredIn team members across batches.</p>
+			<p class="desc">Current team members.</p>
 
-			{
-				sections.map((section) => (
-					<section class:list={["section", { current: section.current }]}>
-						<h2>
-							{section.title}
-							<span class="count">{String(section.members.length).padStart(2, "0")}</span>
-						</h2>
-						<div class="members">
-							{section.members.map((m) => (
-								<div class="member">
-									<div class="member-top">
-										<span class="name">{m.name}</span>
-										{m.role && <span class="role">{m.role}</span>}
-									</div>
-									{m.quote && <p class="quote">{m.quote}</p>}
-									<div class="handles">
-										{m.github && (
-											<a
-												href={`https://github.com/${m.github}`}
-												target="_blank"
-											>
-												gh/{m.github}
-											</a>
-										)}
-										{m.discord && (
-											<span>
-												dc/{m.discord}
-											</span>
-										)}
-										{m.twitter && (
-											<a
-												href={`https://x.com/${m.twitter}`}
-												target="_blank"
-											>
-												@{m.twitter}
-											</a>
-										)}
-										{m.instagram && (
-											<a
-												href={`https://instagram.com/${m.instagram}`}
-												target="_blank"
-											>
-												insta/{m.instagram}
-											</a>
-										)}
-									</div>
-								</div>
-							))}
+			<div class="members">
+				{
+					members.map((m) => (
+						<div class="member">
+							<div class="member-top">
+								<span class="name">{m.name}</span>
+								<span class="role">{m.role}</span>
+							</div>
+							<p class="quote">{m.quote}</p>
+							<div class="handles">
+								{m.github && (
+									<a
+										href={`https://github.com/${m.github}`}
+										target="_blank"
+									>
+										gh/{m.github}
+									</a>
+								)}
+								{m.discord && (
+									<span>
+										dc/{m.discord}
+									</span>
+								)}
+								{m.twitter && (
+									<a
+										href={`https://x.com/${m.twitter}`}
+										target="_blank"
+									>
+										@{m.twitter}
+									</a>
+								)}
+								{m.instagram && (
+									<a
+										href={`https://instagram.com/${m.instagram}`}
+										target="_blank"
+									>
+										insta/{m.instagram}
+									</a>
+								)}
+							</div>
 						</div>
-					</section>
-				))
-			}
+					))
+				}
+			</div>
 		</main>
 		<Footer />
 		<style>
@@ -93,123 +119,61 @@ const sections: { title: string; members: Member[]; current?: boolean }[] = [
 				margin-bottom: 2rem;
 			}
 
-			.section {
-				margin-bottom: 2rem;
-				border: 1px solid var(--border);
-				border-radius: var(--radius);
-				overflow: hidden;
-			}
-			.section:last-child {
-				margin-bottom: 0;
-			}
-			.section.current {
-				border-color: var(--border-hover);
-			}
-			.section h2 {
-				display: flex;
-				align-items: baseline;
-				justify-content: space-between;
-				font-size: 13px;
-				font-weight: 600;
-				text-transform: uppercase;
-				letter-spacing: 0.08em;
-				color: var(--fg-muted);
-				margin: 0;
-				padding: 0.7rem 1rem;
-				background: var(--bg-raised);
-				border-bottom: 1px solid var(--border);
-			}
-			.section.current h2 {
-				color: var(--fg);
-				font-weight: 800;
-			}
-			.count {
-				font-size: 11px;
-				font-weight: 400;
-				color: var(--fg-dim);
-				letter-spacing: 0;
-			}
-
 			.members {
 				display: flex;
 				flex-direction: column;
 				gap: 0;
 			}
 			.member {
-				min-width: 0;
-				padding: 0.95rem 1rem;
+				padding: 1rem 0;
 				border-bottom: 1px solid var(--border);
 			}
-			.member:last-child {
-				border-bottom: none;
+			.member:first-child {
+				border-top: 1px solid var(--border);
 			}
 			.member-top {
 				display: flex;
 				justify-content: space-between;
 				align-items: baseline;
-				gap: 0.75rem;
-				margin-bottom: 0.35rem;
+				margin-bottom: 0.4rem;
 			}
 			.name {
-				min-width: 0;
 				font-size: 15px;
 				color: var(--accent);
 				font-weight: 700;
 				letter-spacing: -0.3px;
 			}
 			.role {
-				font-size: 11px;
-				color: var(--fg-muted);
-				background: var(--bg-raised);
-				border: 1px solid var(--border);
-				border-radius: var(--radius);
-				padding: 1px 7px;
-				white-space: nowrap;
+				font-size: 12px;
+				color: var(--fg-dim);
 			}
 			.quote {
 				font-size: 13px;
 				color: var(--fg-muted);
 				font-style: italic;
-				margin: 0 0 0.5rem;
+				margin: 0 0 0.4rem;
 				line-height: 1.5;
 			}
 			.handles {
 				display: flex;
-				flex-wrap: nowrap;
-				align-items: center;
-				gap: 1.25rem;
+				gap: 1rem;
 				font-size: 12px;
-				overflow-x: auto;
-				padding-bottom: 2px;
 			}
 			.handles a, .handles span {
 				color: var(--fg-dim);
-				white-space: nowrap;
-				flex-shrink: 0;
 			}
 			.handles a:hover, .handles span:hover{
 				color: var(--accent);
 			}
 
 			@media (max-width: 600px) {
-				.member {
-					padding: 0.9rem 0.75rem;
-				}
 				.member-top {
-					gap: 0.5rem;
-				}
-				.name {
-					font-size: 14px;
-				}
-				.role {
-					font-size: 10px;
-					padding: 1px 5px;
-					white-space: normal;
+					flex-direction: column;
+					gap: 0.1rem;
 				}
 				.handles {
-					flex-wrap: wrap;
-					gap: 0.3rem 1rem;
-					overflow-x: visible;
+					flex-direction: column;
+					gap: 0.1rem;
 				}
 			}
 		</style>
