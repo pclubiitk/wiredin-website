@@ -1,7 +1,7 @@
 ---
 title: "Hacking IITK's Health Portal"
 description: 'Pre-auth mass ATO, exposed data dumps, and more...'
-pubDate: 'December 23 2026'
+pubDate: 'December 26 2026'
 authors: ['Siddhesh Mande']
 tags: ["web"]
 enableToc: true
